@@ -27,11 +27,11 @@ def repeat_kv(hidden_states: torch.Tensor, n_rep: int) -> torch.Tensor:
     be repeated 4 times (n_rep=4) to align with the query heads.
     
     Args:
-        hidden_states: Key or value tensor [batch, num_kv_heads, seq_len, head_dim]
+        hidden_states: Key or value tensor [batch, num_kv_heads, seq_len_k, head_dim]
         n_rep: Number of times to repeat each head
         
     Returns:
-        Expanded tensor [batch, num_kv_heads * n_rep, seq_len, head_dim]
+        Expanded tensor [batch, num_kv_heads * n_rep, seq_len_k, head_dim]
         
     Note:
         This is equivalent to torch.repeat_interleave(x, dim=1, repeats=n_rep)
@@ -70,7 +70,7 @@ def create_causal_mask(
         attention_mask: Optional mask for padding tokens [batch, total_len]
         cache_position: Position indices for current tokens [seq_len] or [batch, seq_len]
         past_key_values: Cache with previously computed key-values
-        position_ids: Position IDs [batch, seq_len]
+        position_ids: Position IDs [batch, seq_len] 
         
     Returns:
         Causal mask [batch, 1, seq_len, total_len] where total_len includes cached tokens
@@ -113,7 +113,7 @@ def create_causal_mask(
         cache_pos = cache_pos.expand(batch_size, seq_length, target_length)
     
     # Create boolean mask: position_ids <= cache_pos means we can attend
-    mask = position_ids_target <= cache_pos  # [batch, seq_length, target_length]
+    mask = position_ids_target <= cache_pos  # [batch, seq_length, target_length] current seqeunce can attend to past sequences
     mask = mask.unsqueeze(1)  # [batch, 1, seq_length, target_length]
     
     # Set allowed positions to 0, keep -inf for disallowed positions
@@ -162,6 +162,7 @@ def eager_attention_forward(
         scaling: Scaling factor (1/sqrt(head_dim))
         dropout: Dropout probability for attention weights
         **kwargs: Additional arguments (unused)
+        seq_len_k: up to date length of all tokens(cached toknes + current tokens)
         
     Returns:
         Tuple of (attention_output, attention_weights):
@@ -169,11 +170,11 @@ def eager_attention_forward(
             - attention_weights: [batch, num_heads, seq_len, seq_len_k]
     """
     # Repeat key-value heads if using Grouped Query Attention
-    key_states = repeat_kv(key, module.num_key_value_groups)
-    value_states = repeat_kv(value, module.num_key_value_groups)
+    key_states = repeat_kv(key, module.num_key_value_groups) # [batch, num_heads, seq_len_k, head_dim]
+    value_states = repeat_kv(value, module.num_key_value_groups) # [batch, num_heads, seq_len_k, head_dim]
 
     # Compute attention scores: Q @ K^T, scaled
-    attn_weights = torch.matmul(query, key_states.transpose(2, 3)) * scaling
+    attn_weights = torch.matmul(query, key_states.transpose(2, 3)) * scaling #[batch, num_heads, seq_len, seq_len_k]
     
     # Apply causal mask if provided
     if attention_mask is not None:
@@ -310,7 +311,7 @@ class LlamaAttention(nn.Module):
 
         # Apply Rotary Position Embedding to queries and keys
         cos, sin = position_embeddings
-        query_states, key_states = apply_rotary_pos_emb(query_states, key_states, cos, sin)
+        query_states, key_states = apply_rotary_pos_emb(query_states, key_states, cos, sin) #Q: [batch, num_heads, seq_len, head_dim] K: [batch, num_key_value_heads, seq_len, head_dim]
 
         # Update cache with new key-value pairs
         if past_key_values is not None:

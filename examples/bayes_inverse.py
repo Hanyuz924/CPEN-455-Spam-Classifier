@@ -169,6 +169,7 @@ if __name__ == "__main__":
     load_dotenv()
     
     checkpoint = os.getenv("MODEL_CHECKPOINT")
+
     model_cache_dir = os.getenv("MODEL_CACHE_DIR")
     
     run = None
@@ -196,6 +197,7 @@ if __name__ == "__main__":
 
     # Load model
     model = LlamaModel(config)
+    checkpoint= "../lora_adapter.pt"
     load_model_weights(model, checkpoint, cache_dir=model_cache_dir, device=device)
     model = model.to(device)
 
@@ -222,56 +224,61 @@ if __name__ == "__main__":
         shuffle=False
         )
     
-    optimizer = torch.optim.AdamW(model.parameters(), lr=1e-5)
+    # optimizer = torch.optim.AdamW(model.parameters(), lr=1e-5)
     
-    if os.path.exists(args.prob_output_folder) == False:
-        os.makedirs(args.prob_output_folder)
+    # if os.path.exists(args.prob_output_folder) == False:
+    #     os.makedirs(args.prob_output_folder)
 
-    for iteration in tqdm(range(args.num_iterations), desc="Training"):
+    # for iteration in tqdm(range(args.num_iterations), desc="Training"):
                     
-        if (iteration + 1) % 10 == 0:
-            val_acc_logger = avg_acc_logger()
-            val_bpd_logger = avg_logger()
+    #     if (iteration + 1) % 10 == 0:
+    #         val_acc_logger = avg_acc_logger()
+    #         val_bpd_logger = avg_logger()
             
-            with torch.no_grad():
-                for batch in tqdm(val_dataloader, desc="Evaluating on validation set during training"):
+    #         with torch.no_grad():
+    #             for batch in tqdm(val_dataloader, desc="Evaluating on validation set during training"):
                     
-                    bpd, is_correct, (probs, labels_pred) = train_or_test(
-                        args = args, 
-                        model = model, 
-                        tokenizer = tokenizer, 
-                        batch = batch, 
-                        is_training=False)
+    #                 bpd, is_correct, (probs, labels_pred) = train_or_test(
+    #                     args = args, 
+    #                     model = model, 
+    #                     tokenizer = tokenizer, 
+    #                     batch = batch, 
+    #                     is_training=False)
                     
-                    val_acc_logger.update(is_correct)
-                    val_bpd_logger.update(bpd.item())
+    #                 val_acc_logger.update(is_correct)
+    #                 val_bpd_logger.update(bpd.item())
 
-                    wandb.log({
-                        "val_avg_bpd": val_bpd_logger.compute_average(),
-                        "val_avg_accuracy": val_acc_logger.compute_accuracy(),
-                        "training_iteration": iteration,
-                        })
+    #                 wandb.log({
+    #                     "val_avg_bpd": val_bpd_logger.compute_average(),
+    #                     "val_avg_accuracy": val_acc_logger.compute_accuracy(),
+    #                     "training_iteration": iteration,
+    #                     })
                     
-        if not is_required_training(args.method):
-            break
+    #     if not is_required_training(args.method):
+    #         break
                     
-        batch = next(iter(training_dataloader))
+    #     batch = next(iter(training_dataloader))
         
-        bpd, is_correct, _ = train_or_test(
-            args = args, 
-            model = model, 
-            tokenizer = tokenizer, 
-            batch = batch, 
-            optimizer = optimizer,
-            is_training = True)
+    #     bpd, is_correct, _ = train_or_test(
+    #         args = args, 
+    #         model = model, 
+    #         tokenizer = tokenizer, 
+    #         batch = batch, 
+    #         optimizer = optimizer,
+    #         is_training = True)
         
-        wandb.log({
-            "training_batch_bpd": bpd.item(),
-            "training_batch_acc": is_correct.float().mean().item(),
-            "training_iteration": iteration,
-            })
+    #     wandb.log({
+    #         "training_batch_bpd": bpd.item(),
+    #         "training_batch_acc": is_correct.float().mean().item(),
+    #         "training_iteration": iteration,
+    #         })
 
-    # After training, save probabilities on test set
+    # # After training, save probabilities on test set
+    # train_n_val_dataloader = DataLoader(
+    #     train_n_val_dataset, 
+    #     batch_size=args.batch_size, 
+    #     shuffle=False
+    #     )
     train_n_val_dataloader = DataLoader(
         train_n_val_dataset, 
         batch_size=args.batch_size, 

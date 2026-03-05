@@ -13,10 +13,11 @@ Usage:
 
 import json
 from pathlib import Path
-
+from transformers import LlamaConfig
 from utils.download import ensure_asset_exists
 
-class Config:
+class Config(LlamaConfig):
+    model_type = "llama"
     def __init__(self, config_dict):
         for key, value in config_dict.items():
             setattr(self, key, value)

@@ -129,7 +129,7 @@ class LlamaModel(nn.Module):
 
         # Get embeddings from input_ids if not provided
         if inputs_embeds is None:
-            inputs_embeds: torch.Tensor = self.embed_tokens(input_ids)
+            inputs_embeds: torch.Tensor = self.embed_tokens(input_ids) #[B,seq_len, hidden_size]
 
         # Initialize cache if needed
         if use_cache and past_key_values is None:
@@ -144,9 +144,9 @@ class LlamaModel(nn.Module):
 
         # Compute position IDs if not provided
         if position_ids is None:
-            position_ids = cache_position.unsqueeze(0)
+            position_ids = cache_position.unsqueeze(0) #[1, len(past_seen_tokens) + seq_len]
 
-        # Create causal attention mask
+        # Create causal attention mask causal_mask: [batch, 1, seq_len, seq_len]
         causal_mask = create_causal_mask(
             config=self.config,
             input_embeds=inputs_embeds,
